@@ -1,0 +1,67 @@
+name: iac
+
+on:
+  pull_request:
+    paths: ["deploy/**", "platform/**", "infra/**", ".github/workflows/iac.yml"]
+  push:
+    branches: [main]
+    paths: ["deploy/**", "platform/**", "infra/**"]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kustomize and kubeconform
+        run: |
+          curl -sSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.5.0/kustomize_v5.5.0_linux_amd64.tar.gz | tar xz
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+      - name: Render and validate overlays against the Kubernetes schema
+        run: |
+          for env in dev prod; do
+            ./kustomize build deploy/k8s/overlays/$env > rendered-$env.yaml
+            ./kubeconform -strict -summary rendered-$env.yaml
+          done
+      - name: Validate CRD-based manifests (Argo CD, Kyverno, Prometheus Operator)
+        run: |
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            platform/argocd platform/monitoring platform/policies/*.yaml
+      - name: Policy test - rendered manifests must pass Kyverno policies
+        run: |
+          curl -sSL https://github.com/kyverno/kyverno/releases/download/v1.13.2/kyverno-cli_v1.13.2_linux_x86_64.tar.gz | tar xz kyverno
+          ./kyverno apply platform/policies/require-pod-hardening.yaml platform/policies/disallow-latest-and-require-limits.yaml \
+            --resource rendered-prod.yaml
+          ./kyverno test platform/policies/tests
+      - name: Misconfiguration scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform/azure
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - name: Checkov (IaC security)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/terraform
+          framework: terraform
+          soft_fail: true # findings reported, see docs/adr/004; tighten once baseline is clean
