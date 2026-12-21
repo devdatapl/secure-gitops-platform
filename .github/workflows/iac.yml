@@ -1,11 +1,12 @@
 name: iac
 
 on:
+  workflow_dispatch:
   pull_request:
     paths: ["deploy/**", "platform/**", "infra/**", ".github/workflows/iac.yml"]
   push:
     branches: [main]
-    paths: ["deploy/**", "platform/**", "infra/**"]
+    paths: ["deploy/**", "platform/**", "infra/**", ".github/workflows/iac.yml"]
 
 permissions:
   contents: read
