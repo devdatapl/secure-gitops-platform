@@ -1,0 +1,28 @@
+# Generated from platform/monitoring/slo-rules.yaml (spec section) for the local stack.
+groups:
+  - name: inventory-api.slo
+    rules:
+      - record: slo:error_ratio:rate5m
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+      - record: slo:error_ratio:rate1h
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[1h]))
+          / clamp_min(sum(rate(http_requests_total[1h])), 1e-9)
+      - alert: InventoryApiErrorBudgetFastBurn
+        expr: slo:error_ratio:rate5m > (14.4 * 0.005) and slo:error_ratio:rate1h > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: Error budget burning 14x faster than allowed
+          runbook_url: https://github.com/devdatapl/secure-gitops-platform/blob/main/docs/runbook.md
+      - alert: InventoryApiHighLatency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 0.3
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: p95 latency above 300 ms for 10 minutes

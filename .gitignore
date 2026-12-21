@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+.terraform/
+*.tfstate*
+*.tfvars
+!*.tfvars.example
+rendered-*.yaml
+sbom*.json
+trivy.sarif

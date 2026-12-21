@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-pod-hardening
+  annotations:
+    policies.kyverno.io/description: Containers must run as non-root, drop all capabilities and use a read-only root filesystem.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: hardened-containers
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["inventory"]
+      validate:
+        message: "Containers must set runAsNonRoot, readOnlyRootFilesystem and drop ALL capabilities."
+        pattern:
+          spec:
+            =(securityContext):
+              =(runAsNonRoot): true
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop: ["ALL"]

@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: inventory-api
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - list:
+        elements:
+          - env: dev
+            autoSync: true
+          - env: prod
+            autoSync: false
+  template:
+    metadata:
+      name: "inventory-api-{{ .env }}"
+    spec:
+      project: inventory
+      source:
+        repoURL: https://github.com/devdatapl/secure-gitops-platform.git
+        targetRevision: main
+        path: "deploy/k8s/overlays/{{ .env }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: inventory
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=false
+          - ServerSideApply=true
+  templatePatch: |
+    {{- if .autoSync }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{- end }}

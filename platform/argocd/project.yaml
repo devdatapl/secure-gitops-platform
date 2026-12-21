@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: inventory
+  namespace: argocd
+spec:
+  description: "Inventory workloads. Least privilege: one repo, one namespace, no cluster-scoped writes except the namespace."
+  sourceRepos:
+    - https://github.com/devdatapl/secure-gitops-platform.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: inventory
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota

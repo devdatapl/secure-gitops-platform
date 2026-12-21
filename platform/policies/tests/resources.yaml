@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good-pod
+  namespace: inventory
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: api
+      image: ghcr.io/owner/inventory-api:1.0.0
+      resources:
+        limits:
+          memory: 128Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-pod
+  namespace: inventory
+spec:
+  containers:
+    - name: api
+      image: nginx:latest
+      securityContext:
+        allowPrivilegeEscalation: true

@@ -1,0 +1,35 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: platform-policies
+policies:
+  - ../require-pod-hardening.yaml
+  - ../disallow-latest-and-require-limits.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-pod-hardening
+    rule: hardened-containers
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: require-pod-hardening
+    rule: hardened-containers
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+  - policy: disallow-latest-and-require-limits
+    rule: no-latest-tag
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: disallow-latest-and-require-limits
+    rule: no-latest-tag
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+  - policy: disallow-latest-and-require-limits
+    rule: memory-limits
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
