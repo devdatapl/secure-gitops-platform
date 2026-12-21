@@ -15,4 +15,4 @@ patches:
         value: DEBUG
 images:
   - name: ghcr.io/devdatapl/inventory-api
-    newTag: 0.1.0 # updated by CI (GitOps)
+    newTag: 01f5b1d1f6bfca73a471844bc9d4160102d6fb52 # updated by CI (GitOps)
