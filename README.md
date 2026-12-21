@@ -133,8 +133,9 @@ Short version below, full records in [`docs/adr`](docs/adr).
 
 - The service uses an in-memory store; a real workload would add PostgreSQL (CloudNativePG or
   Azure Database for PostgreSQL with Entra ID auth).
-- AKS API server is public; production would use a private cluster or authorized IP ranges and
-  private endpoints for Key Vault (Checkov reports these).
+- The AKS API server and Key Vault have public endpoints limited to `allowed_ip_ranges` and the
+  cluster egress IP; production would use a private cluster and private endpoints (Checkov reports
+  these). The Terraform code is validated in CI but has not been applied to a subscription.
 - No ingress/TLS manifest yet (cert-manager + ingress-nginx is the next step).
 - Slow-burn SLO alert and Alertmanager routing are not configured.
 
