@@ -18,3 +18,5 @@ expressive; here readability for application teams was weighted higher.
 - Policies are tested with good and bad fixtures in `platform/policies/tests`.
 - Checkov on Terraform runs in soft-fail mode until the baseline (private cluster, private
   endpoints) is addressed; findings are visible but do not block.
+- Trivy on the same code does block. Access to the AKS API server and Key Vault is therefore limited
+  to `allowed_ip_ranges` plus the fixed egress IP of the cluster.

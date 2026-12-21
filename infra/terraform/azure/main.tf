@@ -15,6 +15,32 @@ resource "azurerm_log_analytics_workspace" "this" {
   tags                = var.tags
 }
 
+# Fixed egress IP for the cluster, so Key Vault and the API server can allow exactly this address.
+resource "azurerm_public_ip" "egress" {
+  name                = "pip-${var.prefix}-egress"
+  location            = azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  allocation_method   = "Static"
+  sku                 = "Standard"
+  zones               = ["1", "2", "3"]
+  tags                = var.tags
+}
+
+# The control plane identity exists before the cluster, because it must be allowed to use the
+# egress IP while the cluster is being created.
+resource "azurerm_user_assigned_identity" "control_plane" {
+  name                = "id-${var.prefix}-aks"
+  location            = azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = var.tags
+}
+
+resource "azurerm_role_assignment" "control_plane_egress" {
+  scope                = azurerm_public_ip.egress.id
+  role_definition_name = "Network Contributor"
+  principal_id         = azurerm_user_assigned_identity.control_plane.principal_id
+}
+
 # AKS: Entra ID auth only (local accounts off), Azure RBAC, OIDC issuer + workload identity,
 # Azure CNI overlay with Cilium network policies, automatic upgrades.
 resource "azurerm_kubernetes_cluster" "this" {
@@ -44,7 +70,13 @@ resource "azurerm_kubernetes_cluster" "this" {
   }
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.control_plane.id]
+  }
+
+  # Only the listed networks and the cluster's own nodes reach the public API endpoint.
+  api_server_access_profile {
+    authorized_ip_ranges = concat(var.allowed_ip_ranges, ["${azurerm_public_ip.egress.ip_address}/32"])
   }
 
   azure_active_directory_role_based_access_control {
@@ -57,6 +89,11 @@ resource "azurerm_kubernetes_cluster" "this" {
     network_plugin_mode = "overlay"
     network_data_plane  = "cilium"
     network_policy      = "cilium"
+    load_balancer_sku   = "standard"
+
+    load_balancer_profile {
+      outbound_ip_address_ids = [azurerm_public_ip.egress.id]
+    }
   }
 
   oms_agent {
@@ -68,6 +105,8 @@ resource "azurerm_kubernetes_cluster" "this" {
   }
 
   tags = var.tags
+
+  depends_on = [azurerm_role_assignment.control_plane_egress]
 }
 
 resource "azurerm_key_vault" "this" {
@@ -79,6 +118,12 @@ resource "azurerm_key_vault" "this" {
   enable_rbac_authorization     = true
   purge_protection_enabled      = true
   soft_delete_retention_days    = 30
-  public_network_access_enabled = true # restrict with private endpoint in production
+  public_network_access_enabled = true # reachable only from the addresses below
   tags                          = var.tags
+
+  network_acls {
+    default_action = "Deny"
+    bypass         = "AzureServices"
+    ip_rules       = concat(var.allowed_ip_ranges, ["${azurerm_public_ip.egress.ip_address}/32"])
+  }
 }

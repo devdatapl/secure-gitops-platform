@@ -44,6 +44,7 @@ jobs:
         with:
           scan-type: config
           scan-ref: .
+          skip-dirs: platform/policies/tests # fixtures that violate the policies on purpose
           severity: HIGH,CRITICAL
           exit-code: "1"
 

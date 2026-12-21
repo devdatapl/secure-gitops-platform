@@ -9,7 +9,9 @@ RUN pip install --prefix=/install .
 FROM python:3.12-slim AS runtime
 ARG GIT_SHA=dev
 ENV PYTHONUNBUFFERED=1 GIT_SHA=${GIT_SHA}
-RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app app
+# pip is not needed at runtime and ships vendored libraries that show up in vulnerability scans.
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app app \
+ && python -m pip uninstall --yes pip
 COPY --from=build /install /usr/local
 USER 10001:10001
 EXPOSE 8080
