@@ -9,6 +9,10 @@ Azure infrastructure where **no pipeline or workload holds a static secret**.
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Argo%20CD%20%7C%20Kyverno-326CE5)
 ![Terraform](https://img.shields.io/badge/Terraform-AKS%20%7C%20Workload%20Identity-7B42BC)
 
+![Validation of manifests, policies and Terraform](docs/images/demo.png)
+
+*Unit tests, manifests, Kyverno policies and Terraform, all checked locally.*
+
 ## What it shows
 
 | Area | Implementation |
